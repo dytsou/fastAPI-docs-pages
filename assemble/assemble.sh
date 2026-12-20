@@ -221,6 +221,10 @@ case "$mode" in
       exit 1
     fi
     ;;
+  *)
+    echo "error: unexpected mode: $mode" >&2
+    exit 2
+    ;;
 esac
 
 echo "assembled site at $out"
