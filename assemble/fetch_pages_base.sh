@@ -132,7 +132,7 @@ page=1
 while [[ "$page" -le 5 ]]; do
   chunk="$(gh api "repos/${repo}/actions/artifacts?per_page=100&page=${page}" --jq '.artifacts')"
   count="$(jq 'length' <<<"$chunk")"
-  artifacts_json="$(jq -c --argjson a "$artifacts_json" --argjson b "$chunk" '$a + $b')"
+  artifacts_json="$(jq -sc 'add' <<<"$artifacts_json $chunk")"
   [[ "$count" -lt 100 ]] && break
   page=$((page + 1))
 done
