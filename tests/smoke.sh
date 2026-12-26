@@ -285,4 +285,12 @@ if "$assemble" --out "$tmpdir/bad-pr" --repo owner/name --export-command 'true' 
   exit 1
 fi
 
+# --- publish.yml runs its helpers from its own commit, so caller pins hold ---
+publish="$root/.github/workflows/publish.yml"
+if grep -nE 'dytsou/fastAPI-docs-pages|ref: (main|v[0-9])' "$publish"; then
+  echo "error: publish.yml must not use a floating ref for its own helpers" >&2
+  exit 1
+fi
+[[ "$(grep -cF 'ref: ${{ job.workflow_sha }}' "$publish")" -eq 3 ]]
+
 echo "smoke ok"

@@ -135,6 +135,8 @@ with:
 
 Reusable workflow：`dytsou/fastAPI-docs-pages/.github/workflows/publish.yml@v1`
 
+釘選的 ref 會涵蓋整個 workflow，包含它使用的 helper 腳本（v1.4.5 起）。`@v1` 會自動取得新版；釘選 release tag 或 commit SHA 則會固定不變，直到你自行更新。
+
 
 | 名稱                  | 必填  | 預設             | 說明                                     |
 | :------------------- | :--- | :-------------- | :-------------------------------------- |
