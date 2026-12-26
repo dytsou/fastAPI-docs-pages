@@ -195,6 +195,49 @@ set -e
   exit 1
 }
 
+# --- assemble/fetch_pages_base.sh artifact listing (stubbed gh) ---
+# Padded so accumulated pages exceed Linux's 128 KiB per-argument limit.
+list_stub="$tmpdir/list-stub"
+mkdir -p "$list_stub"
+cat >"$list_stub/gh" <<'STUB'
+#!/usr/bin/env bash
+case "$2" in
+  */artifacts/*/zip) echo "$2" >"$ZIP_LOG"; cat "$ZIP_FIXTURE"; exit ;;
+esac
+page="${2##*page=}"
+first=$(((page - 1) * 100))
+last=$((page * 100 < TOTAL ? page * 100 : TOTAL))
+# Newest first, like the API: id 1000 is the newest.
+jq -nc --argjson first "$first" --argjson last "$last" '
+  [range($first; $last) | {
+    id: (1000 - .), name: "github-pages", expired: false,
+    created_at: (1800000000 - . | todate), workflow_run: {id: (5000 - .)},
+    pad: ("x" * 1500)
+  }]'
+STUB
+chmod +x "$list_stub/gh"
+for total in 0 16 116 216; do
+  listed="$tmpdir/listed-$total"
+  zip_log="$tmpdir/zip-$total.log"
+  : >"$zip_log"
+  set +e
+  # Empty stdin, as on a CI runner. Run 5000 is the current run, so id 999 wins.
+  PATH="$list_stub:$PATH" TOTAL="$total" ZIP_FIXTURE="$zip_path" ZIP_LOG="$zip_log" \
+    "$fetch" --repo o/r --out "$listed" --exclude-run-id 5000 </dev/null >/dev/null 2>&1
+  list_rc=$?
+  set -e
+  want_rc=0
+  [[ "$total" -eq 0 ]] && want_rc=3
+  [[ "$list_rc" -eq "$want_rc" ]] || {
+    echo "error: $total artifacts: expected exit $want_rc, got $list_rc" >&2
+    exit 1
+  }
+  if [[ "$total" -gt 0 ]]; then
+    [[ "$(cat "$zip_log")" == "repos/o/r/actions/artifacts/999/zip" ]]
+    assert_file_eq "$listed/docs/index.html" "main-base"
+  fi
+done
+
 # --- upsert.sh stale-ref sweep (stubbed gh) ---
 # Orphaned refs (no branch/tag) are purged even when the event ref is unrelated;
 # live branches, tags and protected refs are kept.
