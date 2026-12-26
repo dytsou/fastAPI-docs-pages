@@ -134,6 +134,8 @@ with:
 
 Reusable workflow: `dytsou/fastAPI-docs-pages/.github/workflows/publish.yml@v1`
 
+The ref you pin covers the whole workflow, including its helper scripts (v1.4.5 and later). `@v1` picks up new releases automatically; a release tag or commit SHA stays fixed until you change it.
+
 
 | Name | Required | Default | Description |
 | :--- | :--- | :--- | :--- |
