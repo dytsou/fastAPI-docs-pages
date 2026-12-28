@@ -69,10 +69,17 @@ for p in "${protect_refs[@]+"${protect_refs[@]}"}"; do
 done
 
 # delete_ids <ids-text> <ref> <mode>: mark each deployment inactive, then delete it.
+# Runs overlap, so a listed deployment may still be queued or deploying: keep it.
 delete_ids() {
-  local ids="$1" target_ref="$2" target_mode="$3" id
+  local ids="$1" target_ref="$2" target_mode="$3" id state
   while IFS= read -r id; do
     [[ -n "$id" ]] || continue
+    state="$(gh api "repos/${owner}/${repo}/deployments/${id}/statuses?per_page=1" \
+      --jq '.[0].state // "none"' 2>/dev/null)" || state=unknown
+    case "$state" in
+      success|inactive|failure|error) ;;
+      *) echo "upsert-deployments: keeping deployment $id (state=$state)"; continue ;;
+    esac
     echo "upsert-deployments: deleting deployment $id (ref=$target_ref mode=$target_mode)"
     set +e
     gh api -X POST "repos/${owner}/${repo}/deployments/${id}/statuses" \

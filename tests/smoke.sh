@@ -240,7 +240,7 @@ done
 
 # --- upsert.sh stale-ref sweep (stubbed gh) ---
 # Orphaned refs (no branch/tag) are purged even when the event ref is unrelated;
-# live branches, tags and protected refs are kept.
+# live branches, tags, protected refs and unfinished deployments are kept.
 stub="$tmpdir/stub-bin"
 mkdir -p "$stub"
 cat >"$stub/gh" <<'STUB'
@@ -248,6 +248,8 @@ cat >"$stub/gh" <<'STUB'
 echo "gh $*" >>"$GH_LOG"
 case "$*" in
   *"/deployments?"*) cat "$FIXTURE" ;;
+  *"/deployments/8/statuses?"*) echo in_progress ;;
+  *"/statuses?"*) echo success ;;
   *"/branches?"*) printf 'main\nfix/live\n' ;;
   *"/tags?"*) printf 'v1.0.0\n' ;;
 esac
@@ -262,7 +264,8 @@ cat >"$sweep_fixture" <<'JSON'
  {"id":4,"ref":"fix/live","environment":"github-pages"},
  {"id":5,"ref":"fix/live","environment":"github-pages"},
  {"id":6,"ref":"v1.0.0","environment":"github-pages"},
- {"id":7,"ref":"feat/gone","environment":"github-pages"}
+ {"id":7,"ref":"feat/gone","environment":"github-pages"},
+ {"id":8,"ref":"feat/deploying","environment":"github-pages"}
 ]
 JSON
 export GH_LOG="$tmpdir/gh.log" FIXTURE="$sweep_fixture"
