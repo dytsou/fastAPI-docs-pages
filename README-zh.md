@@ -196,7 +196,7 @@ Reusable workflow：`dytsou/fastAPI-docs-pages/.github/workflows/publish.yml@v1`
 
 ### 增量發佈
 
-GitHub Pages 每次部署仍會整站覆蓋。此 workflow 會依事件**只重建需要的路徑**，在真正的佇列鎖下併回上一版站點（多個 PR 同時發佈時會等待，而不是被標成 **Cancelled**）：
+GitHub Pages 每次部署仍會整站覆蓋。此 workflow 會依事件**只重建需要的路徑**，再併回上一版站點。多個 run 同時發佈時會依序排隊，不會被標成 **Cancelled**：
 
 | 事件 | 更新範圍 |
 | ---- | -------- |
@@ -205,7 +205,18 @@ GitHub Pages 每次部署仍會整站覆蓋。此 workflow 會依事件**只重�
 | PR 關閉 | 刪除該 PR 預覽目錄 |
 | `workflow_dispatch` | 全量重建 main + 所有同 repo 開啟中的 PR 預覽 |
 
-若沒有可用的上一版 Pages artifact（首次部署或 artifact 過期），該次 run 會 fallback 成全量 assemble。同一 **caller workflow** 的併發發佈會跨分支排隊等待（`same-branch-only: false`），應跑完變綠而不是互相 cancel。建議每個 repo 只用一個 caller workflow，讓佇列涵蓋所有 PR 發佈。
+若沒有可用的上一版 Pages artifact（首次部署或 artifact 過期），該次 run 會 fallback 成全量 assemble。
+
+### 併發發佈
+
+所有 run 依先進先出通過兩段式 pipeline。前一個 run 在部署時，下一個 run 就能開始 build：
+
+| Job | Concurrency group | 為何一次只跑一個 |
+| --- | ----------------- | ---------------- |
+| `build` | `api-docs-pages-build` | 每次 build 都要併進前一個 run 的站點 |
+| `deploy` | `api-docs-pages-deploy` | GitHub Pages 每次部署都會整站覆蓋 |
+
+這兩個 group 涵蓋整個 repo 的所有 caller workflow。等待中的 job 會顯示 **Pending**，不佔用 runner。兩者都設定 `queue: max`，每個 group 最多可有 100 個 job 等待，超過 100 個的 job 會被 GitHub 取消。
 
 ### Deployments 紀錄
 
@@ -241,7 +252,7 @@ bash tests/smoke.sh
 | 現象                               | 可能原因                             |
 | -------------------------------- | -------------------------------- |
 | PR 上 build 被跳過                   | Fork／跨 repo PR（v1 不支援）           |
-| Publish job 等待很久                 | 部署佇列 — 另一次 Pages 發佈進行中（預期行為）   |
+| build 或 deploy job 一直 **Pending** | 另一次發佈正在該階段執行（預期行為，見[併發發佈](#併發發佈)） |
 | `export-command did not write …` | `openapi-path` 與實際寫入路徑不一致        |
 | Swagger 空白或壞掉                    | export 產出的 OpenAPI JSON 無效       |
 | PR body 沒變                       | 缺少 `pull-requests: write`，或內容已相同 |

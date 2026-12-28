@@ -296,4 +296,8 @@ if grep -nE 'dytsou/fastAPI-docs-pages|ref: (main|v[0-9])' "$publish"; then
 fi
 [[ "$(grep -cF 'ref: ${{ job.workflow_sha }}' "$publish")" -eq 3 ]]
 
+# --- publish.yml queues runs; without queue: max GitHub cancels pending ones ---
+[[ "$(grep -cE '^ +group: api-docs-pages-(build|deploy)$' "$publish")" -eq 2 ]]
+[[ "$(grep -cE '^ +queue: max$' "$publish")" -eq 2 ]]
+
 echo "smoke ok"

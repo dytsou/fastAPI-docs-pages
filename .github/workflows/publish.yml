@@ -40,8 +40,9 @@ on:
         required: false
         default: _site
 
-# Serial deploy via turnstyle (waits). Do not use workflow concurrency —
-# GitHub cancels older pending runs in a concurrency group.
+# Two-stage pipeline: one run builds while the previous one deploys. Each stage
+# is a job-level concurrency group, so a waiting run holds no runner.
+# Keep `queue: max`: the default (`single`) cancels older pending runs.
 
 permissions:
   contents: read
@@ -53,9 +54,12 @@ jobs:
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    # Wait (turnstyle) + export can stack under PR bursts; prefer waiting
-    # before build so the budget is not spent idle after a finished delta.
     timeout-minutes: 90
+    # Each build merges into the previous run's Pages artifact, so fetch, merge
+    # and upload must not overlap between runs.
+    concurrency:
+      group: api-docs-pages-build
+      queue: max
     permissions:
       contents: read
       pull-requests: read
@@ -131,17 +135,6 @@ jobs:
             assemble
             build-site
           sparse-checkout-cone-mode: true
-
-      # Wait on other runs of this caller workflow (no queue-name). A custom
-      # queue-name only matches runs whose title/name contains that substring,
-      # which typical callers omit — leaving the wait a no-op.
-      - name: Wait for Pages deploy queue
-        uses: softprops/turnstyle@ec9869921df7799d5afea364f4026770f3760342 # v3.3.5
-        with:
-          poll-interval-seconds: 20
-          same-branch-only: false
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Fetch prior Pages artifact base
         id: base
@@ -237,6 +230,10 @@ jobs:
     if: needs.build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # First in, first out: deploys go live in the order their builds merged.
+    concurrency:
+      group: api-docs-pages-deploy
+      queue: max
     permissions:
       pages: write
       id-token: write

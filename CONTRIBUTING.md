@@ -26,7 +26,7 @@ This repository is a set of **composite GitHub Actions** plus a **reusable workf
 
 1. Runs a consumer `export-command` on the git trees needed for the event (main only, one PR preview, or a full rebuild).
 2. Builds a static site from the resulting OpenAPI JSON (`swagger`, `redocly`, or `both`).
-3. Merges that delta into the previous Pages artifact under a deploy queue, deploys to GitHub Pages, upserts preview links on the PR body, and prunes Deployments history for the active ref.
+3. Merges that delta into the previous Pages artifact one run at a time, deploys to GitHub Pages in the same order, upserts preview links on the PR body, and prunes Deployments history for the active ref.
 
 Primary entry for consumers:
 
@@ -40,7 +40,7 @@ Layout:
 | `assemble/` | Path-scoped or full site assemble; merge/fetch helpers for incremental deploys |
 | `upsert-pr-body/` | PR description link block |
 | `upsert-deployments/` | Prune GitHub Deployments history for a ref |
-| `.github/workflows/publish.yml` | Reusable workflow (delta build → queue → merge/deploy → PR body + deployments prune) |
+| `.github/workflows/publish.yml` | Reusable workflow (build and merge → deploy → PR body + deployments prune; one concurrency group per stage) |
 | `.github/workflows/release.yml` | Semver tag → GitHub Release + major tag |
 
 ## Local development

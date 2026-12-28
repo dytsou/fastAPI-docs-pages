@@ -192,7 +192,7 @@ Prefer the reusable workflow. Use these when you need a custom deploy pipeline:
 
 ### Incremental publishes
 
-GitHub Pages replaces the whole site on every deploy. This workflow still does that, but each event only **rebuilds the paths it needs**, then merges into the previous site under a real queue (so sibling PR publishes wait instead of showing **Cancelled**):
+GitHub Pages replaces the whole site on every deploy. This workflow still does that, but each event only **rebuilds the paths it needs**, then merges them into the previous site. Concurrent runs wait in line instead of showing **Cancelled**:
 
 | Event | What updates |
 | ----- | ------------ |
@@ -201,7 +201,18 @@ GitHub Pages replaces the whole site on every deploy. This workflow still does t
 | PR closed | Removes that PR’s preview tree |
 | `workflow_dispatch` | Full rebuild of main + all open same-repo PR previews |
 
-If no prior Pages artifact is available (first deploy, or expired artifact), that run falls back to a full assemble. Concurrent publishes of the **same caller workflow** wait on a deploy queue across branches (`same-branch-only: false`) so they finish green rather than cancel each other. Prefer one caller workflow per repo for that queue to cover all PR publishes.
+If no prior Pages artifact is available (first deploy, or expired artifact), that run falls back to a full assemble.
+
+### Concurrent publishes
+
+Runs go through a two-stage pipeline, first in, first out. While one run deploys, the next one builds:
+
+| Job | Concurrency group | Why one at a time |
+| --- | ----------------- | ----------------- |
+| `build` | `api-docs-pages-build` | Each build merges into the previous run's site |
+| `deploy` | `api-docs-pages-deploy` | GitHub Pages replaces the whole site |
+
+The groups cover every caller workflow in the repository. A waiting job is **Pending** and does not use a runner. Both groups set `queue: max`, so up to 100 jobs can wait in each group. GitHub cancels jobs beyond 100.
 
 ### Deployments history
 
@@ -240,7 +251,7 @@ If something is not working:
 | What you see | Likely cause |
 | ------------ | ------------ |
 | Build skipped on a PR | Fork / cross-repository PR (not supported in v1) |
-| Publish job waiting a long time | Deploy queue — another Pages publish is in flight (expected) |
+| Build or deploy job stays **Pending** | Another publish is in that stage (expected, see [Concurrent publishes](#concurrent-publishes)) |
 | `export-command did not write …` | Path mismatch between `openapi-path` and where the command writes |
 | Empty / broken Swagger UI | Invalid OpenAPI JSON from the export step |
 | PR body unchanged | Job lacks `pull-requests: write`, or body already matches |
